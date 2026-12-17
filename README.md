@@ -1,10 +1,30 @@
-# Reddit archives by community and date
+# How much of a Reddit community does an export represent?
 
-Two communities can have the same number of archived posts and very different observation windows. This collector writes the window and collection time alongside each export so that an analyst can reconstruct what a count means before comparing activity.
+In the [October 14, 2025 collection summary](data/scraping_summary_20251014_201057.txt), one community contributed **999 posts** and another **1,000**. Their counts differ by one. Their earliest observed dates differ by eight days.
 
-I built this pipeline as a research assistant at Stanford HAI. A key design choice was to keep a separate file for each community. That makes it possible to revisit an unusual count in one export without pooling private or sensitive text from unrelated communities.
+I built this collection pipeline as a research assistant at Stanford HAI. I kept each community in its own export with the dates, record count and collection time attached. That makes it possible to spot a sampling problem before opening a single post.
 
-## Read one file correctly
+| Anonymized export | Earliest date | Latest date | Rows |
+|---|---|---|---:|
+| A | October 4 | October 14 | 999 |
+| B | October 12 | October 14 | 1,000 |
+
+For a comparison I would first restrict both exports to October 12–14, check whether the boundary days are complete and inspect any collection caps. Dividing the original counts by the span of observed dates assumes continuous coverage. The metadata alone cannot justify that assumption.
+
+## Follow a post through the collector
+
+[The entry point](main.py) can use [authorized Reddit access](reddit_client.py) or [historical dump processing](dump_processor.py). These paths can yield different time coverage. The [exporter](data_processor.py) preserves the context for each community. For historical files, see the [Pushshift guide](PUSHSHIFT_GUIDE.md).
+
+## Audit the snapshot
+
+```sh
+python3 check_export.py
+```
+
+The [offline audit](check_export.py) reconciles **11,153 rows in 12 CSVs** against the counts in their headers and the total in the saved run summary. All 12 files agreed. A useful additional check would count repeated post IDs across exports while keeping the identifiers private.
+
+<details>
+<summary>Read the four metadata lines and configure a separate collection</summary>
 
 The first four lines are metadata. A normal CSV reader should start at the fifth line. Here is an illustrative header with invented values and a shortened schema.
 
@@ -18,28 +38,10 @@ id,title,selftext,author,created_utc,...
 
 One record may contain quoted line breaks. Counting physical lines can overstate the number of posts. The [checker](check_export.py) uses a CSV parser, requires an ID column and compares each count with both the header and the run summary.
 
-## October 2025 snapshot
+For a separate collection environment, install [the dependencies](requirements.txt) in a virtual environment. Read [the configuration](config.py) and choose either historical dumps or authorized API access. These paths have different coverage and access requirements.
 
-| Measure | Observed |
-|---|---:|
-| Community exports | 12 |
-| Total post rows | 11,153 |
-| File counts inconsistent with their headers | 0 |
-
-These checks establish agreement among the saved files. Unequal start dates, missing posts and collection limits can still affect the apparent mix of communities. Before comparing rates, restrict the analysis to a common date range and document any gaps.
-
-## Choose a starting point
-
-Start with the [collection summary](data/scraping_summary_20251014_201057.txt). Follow [the collector](main.py) into [API access](reddit_client.py) or [dump processing](dump_processor.py), then [the exporter](data_processor.py). For historical dumps, read the [archive guide](PUSHSHIFT_GUIDE.md).
-
-The October 14, 2025 snapshot spans 12 communities. Their start dates vary, so raw totals do not measure relative posting rates. Keep author identifiers and post text out of shared examples.
-
-For an offline audit, use the existing files and Python 3 from the repository root. For a separate collection environment, install [the dependencies](requirements.txt) in a virtual environment. Read [the configuration](config.py) and choose either historical dumps or authorized API access. These paths have different coverage and access requirements.
-
-```sh
-python3 check_export.py
-```
-
-For shared reports, use counts and synthetic examples. Keep raw text, account names and logs out of screenshots. A useful next check would count repeated post IDs across files without displaying those IDs.
+Use aggregate counts and invented examples in reports. Author identifiers, post text and collection logs can contain sensitive information.
 
 [Collection and setup guide (archive)](https://github.com/thechenyuzhang/hai-raddit-crawler/blob/45925d49d3649e06c23848394a20198a7f6136d6/README.md)
+
+</details>
